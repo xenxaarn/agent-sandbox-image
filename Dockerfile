@@ -31,7 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-inter fonts-crosextra-carlito fonts-crosextra-caladea \
     && rm -rf /var/lib/apt/lists/*
 
-# 4. Python packages
+# 4. Python packages (Playwright pinned to match npm so one browser build serves both)
+ARG PLAYWRIGHT_VERSION=1.65.2
 RUN pip3 install --no-cache-dir \
     numpy pandas scipy scikit-learn scikit-image matplotlib seaborn sympy networkx \
     onnxruntime mediapipe \
@@ -39,13 +40,13 @@ RUN pip3 install --no-cache-dir \
     python-docx python-pptx openpyxl xlsxwriter pypdf pikepdf pdfplumber pdfminer.six \
     pypdfium2 reportlab camelot-py tabula-py img2pdf pdf2image pytesseract pdfkit unoserver \
     markitdown magika mkdocs mkdocs-material Markdown beautifulsoup4 lxml graphviz \
-    Flask requests playwright cryptography PyYAML Jinja2 sounddevice
+    Flask requests playwright==${PLAYWRIGHT_VERSION} cryptography PyYAML Jinja2 sounddevice
 
 # 5. Global npm packages
 RUN npm install -g --no-audit --no-fund \
     docx pptxgenjs pdf-lib pdfjs-dist markdown-pdf marked @mermaid-js/mermaid-cli \
     markdownlint-cli markdownlint-cli2 remark-cli \
-    react react-dom react-icons sharp typescript ts-node tsx playwright \
+    react react-dom react-icons sharp typescript ts-node tsx playwright@${PLAYWRIGHT_VERSION} \
     graphviz markdown-toc \
     && npm cache clean --force
 
@@ -60,7 +61,14 @@ RUN mkdir -p \
     /mnt/skills/public /mnt/skills/examples /mnt/skills/plugins \
     /mnt/transcripts /mnt/attach /mnt/sandboxing/model_tools_env
 
-# 8. Root-only setup (no sudo) + clean machine-id for Firecracker
+# 8. Runtime env (Dockerfile ENV is lost on `docker export`, so persist it in the rootfs)
+RUN printf '%s\n' \
+    'PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"' \
+    'PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers' \
+    'PIP_BREAK_SYSTEM_PACKAGES=1' \
+    'NODE_PATH=/usr/lib/node_modules' > /etc/environment
+
+# 9. Root-only setup (no sudo) + clean machine-id for Firecracker
 RUN passwd -d root \
     && sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config \
     && sed -i 's/#PermitEmptyPasswords.*/PermitEmptyPasswords yes/' /etc/ssh/sshd_config \

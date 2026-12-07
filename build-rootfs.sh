@@ -3,7 +3,7 @@ set -euo pipefail
 
 IMAGE_NAME="agent-sandbox-image:24.04"
 ROOTFS_FILE="rootfs.ext4"
-ROOTFS_SIZE="24G"   # ~12-13 GB used, leaving ~10-11 GB free inside the microVM
+ROOTFS_SIZE="24G"   # ~6.8 GiB used, leaving ~17 GiB free inside the microVM
 MOUNT_DIR="/tmp/fc-rootfs"
 
 echo "[1/4] Building Docker image..."
@@ -21,7 +21,7 @@ mount -o loop "$ROOTFS_FILE" "$MOUNT_DIR"
 
 trap 'umount "$MOUNT_DIR" || true; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
 
-docker export "$CID" | tar -xf - -C "$MOUNT_DIR"
+docker export "$CID" | tar --numeric-owner --xattrs --xattrs-include='*' -xf - -C "$MOUNT_DIR"
 
 # Ensure Firecracker serial console & DNS resolver work out of the box
 mkdir -p "$MOUNT_DIR/etc/systemd/system/serial-getty@ttyS0.service.d"

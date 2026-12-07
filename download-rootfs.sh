@@ -14,12 +14,15 @@ fi
 
 REPO="${REPO:-xenxaarn/agent-sandbox-image}"
 
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 if ! command -v zstd >/dev/null 2>&1; then
   echo "Installing zstd..."
-  sudo apt-get update && sudo apt-get install -y zstd
+  $SUDO apt-get update && $SUDO apt-get install -y zstd
 fi
 
-WORKDIR=$(mktemp -d)
+AUTH=(); [ -n "${GH_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer $GH_TOKEN")
+
+WORKDIR=$(mktemp -d -p .)
 trap 'rm -rf "$WORKDIR"' EXIT
 
 echo "[1/3] Downloading release chunks from $REPO..."
@@ -32,7 +35,7 @@ if command -v gh >/dev/null 2>&1; then
 else
   API_URL="https://api.github.com/repos/$REPO/releases/${TAG:+tags/$TAG}"
   [ -z "$TAG" ] && API_URL="https://api.github.com/repos/$REPO/releases/latest"
-  URLS=$(curl -fsSL "$API_URL" | grep -oE 'https://github\.com/[^"]+/releases/download/[^"]+/rootfs\.ext4\.tar\.zst\.part-[^"]+')
+  URLS=$(curl -fsSL "${AUTH[@]}" "$API_URL" | grep -oE 'https://github\.com/[^"]+/releases/download/[^"]+/rootfs\.ext4\.tar\.zst\.part-[^"]+')
   if [ -z "$URLS" ]; then
     echo "No rootfs.ext4.tar.zst.part-* assets found in $API_URL"
     exit 1
